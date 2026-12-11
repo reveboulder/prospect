@@ -24,6 +24,32 @@ const fmtWhen = d => d.toLocaleString('en-US', { weekday: 'short', month: 'short
 const ord = n => ['', '1st', '2nd', '3rd', '4th'][n] || n + 'th';
 
 let UNITS = [], BY = {}, MAP = null, PRICE = null, level = '', openUnit = '';
+
+/* Personal link from REVE Office: …/prospect/#p=CODE. The code holds the
+   apartments picked for them, the filters to start with and, if the agent
+   chose to, their first name; lightly scrambled with LINK_KEY (the same key
+   as in REVE Office). Nothing is stored; it lives only in the link.
+   Links already sent must keep working: never change LINK_KEY or what a
+   field means (new fields are fine). */
+const LINK_KEY = 'reve-prospect-v1';
+const LINK = (function () {
+  const m = location.hash.match(/[#&]p=([A-Za-z0-9_-]+)/);
+  if (!m) return null;
+  try {
+    const bin = atob(m[1].replace(/-/g, '+').replace(/_/g, '/')), key = new TextEncoder().encode(LINK_KEY);
+    const o = JSON.parse(new TextDecoder().decode(Uint8Array.from(bin, (c, i) => c.charCodeAt(0) ^ key[i % key.length])));
+    if (!o || o.v !== 1) return null;
+    const num = v => (typeof v === 'number' && isFinite(v) ? v : null);
+    return {
+      name: typeof o.n === 'string' ? o.n.slice(0, 40) : '',
+      picks: Array.isArray(o.a) ? o.a.filter(x => /^\d{4}$/.test(x)).slice(0, 12) : [],
+      beds: Array.isArray(o.b) ? o.b.filter(x => [0, 1, 2, 3].includes(x)) : [],
+      moveIn: /^\d{4}-\d{2}-\d{2}$/.test(o.mi || '') ? o.mi : '',
+      max: num(o.mx), term: num(o.t), baths: num(o.ba)
+    };
+  } catch (e) { return null; }
+})();
+const PICKS = new Set(LINK ? LINK.picks : []);
 const OPEN_DAYS = new Set();   // busy days opened with "+N more"
 const F = { beds: 'all', moveIn: '', term: '', max: '', baths: '', floor: '', bldg: '', plan: '', view: '', sqft: '' };
 
@@ -52,6 +78,7 @@ function effective(r, c) {
 
 /* ---------- filters ---------- */
 function matches(u, skipBeds) {
+  if (PICKS.has(u.unit)) return true;   // apartments picked for them always show
   const priced = pricedNow();
   if (!skipBeds && F.beds !== 'all' && beds(u) !== +F.beds) return false;
   if (F.baths && baths(u) < +F.baths) return false;
@@ -77,6 +104,7 @@ function buildFilters() {
   fillSelect('fTerm', terms.map(t => [t, t + ' months']));
   const top = Math.max(0, ...a.map(u => (P(u).best && P(u).best.price) || 0));
   const steps = []; for (let v = 1500; v <= Math.ceil(top / 250) * 250 + 250 && v <= 12000; v += 250) steps.push([v, 'Up to ' + money(v)]);
+  if (F.max && !steps.some(s => s[0] === +F.max)) steps.push([+F.max, 'Up to ' + money(+F.max)]), steps.sort((a, b) => a[0] - b[0]);
   fillSelect('fMax', steps);
   fillSelect('fBaths', uniq(baths, (x, y) => x - y).map(b => [b, b + '+ bath' + (b > 1 ? 's' : '')]));
   fillSelect('fFloor', uniq(u => String(u.floor), (x, y) => x - y).map(f => [f, ord(+f) + ' floor']));
@@ -90,6 +118,21 @@ function buildFilters() {
 }
 
 /* ---------- status line ---------- */
+function renderPicks() {
+  const box = $('picks');
+  if (!LINK || (!PICKS.size && !LINK.name)) { box.hidden = true; return; }
+  box.hidden = false;
+  const hello = LINK.name ? '<h2>Hello, ' + esc(LINK.name) + '</h2>' : '';
+  const cards = [...PICKS].map(unit => {
+    const u = BY[unit]; if (!u) return '';
+    const live = PRICE && PRICE.units && PRICE.units[unit];
+    if (!live) return '<div class="pick gone"><b>Apt ' + esc(unit) + '</b><span>' + esc(bedsLabel(beds(u))) + ' \u00b7 ' + esc(u.floorplan) + '</span><em>No longer available</em></div>';
+    const r = pricedNow() ? rate(u) : null;
+    return '<button type="button" class="pick" data-unit="' + esc(unit) + '"><b>Apt ' + esc(unit) + ' <small>' + esc(u.floorplan) + '</small></b><span>' + esc(bedsLabel(beds(u))) + ' \u00b7 ' + esc(u.sqft) + ' sq ft \u00b7 ' + esc(ord(+u.floor)) + ' floor</span>'
+      + '<span>' + (isNow(u) ? 'Available now' : 'Available ' + esc(fmtDay(availDate(u)))) + (r ? ' \u00b7 <strong>' + money(r.price) + '</strong>/mo' : '') + '</span></button>';
+  }).join('');
+  box.innerHTML = hello + (PICKS.size ? '<p class="picks-note">' + (LINK.name ? 'Here are the apartments we picked for you.' : '<b>Apartments picked for you.</b>') + ' They&rsquo;re outlined on the map and starred &#9733; on the calendar; tap one for its details and quote.</p><div class="pick-row">' + cards + '</div>' : '<p class="picks-note">Here&rsquo;s everything available at R&Ecirc;VE Boulder.</p>');
+}
 function renderStatus() {
   const el = $('status');
   if (!PRICE) { el.className = 'status old'; el.innerHTML = 'Availability is being updated. For current details, contact the leasing office at <a href="tel:' + OFFICE.tel + '">' + OFFICE.phone + '</a> or check the <a href="' + OFFICE.web + '" target="_blank" rel="noopener">reveboulder.com</a> website.'; return; }
@@ -132,6 +175,7 @@ function renderMap() {
   if (!MAP) return;
   const list = shown(), on = new Set(list.map(u => u.unit)), av = new Set(avail().map(u => u.unit));
   const perLevel = {}; list.forEach(u => { perLevel[u.level] = (perLevel[u.level] || 0) + 1; });
+  if (!level && PICKS.size) { const pl = {}; [...PICKS].forEach(x => { if (BY[x] && av.has(x)) pl[BY[x].level] = (pl[BY[x].level] || 0) + 1; }); const best = Object.keys(pl).sort((x, y) => pl[y] - pl[x])[0]; if (best) level = String(best); }
   if (!level) level = String(Object.keys(perLevel).sort((x, y) => perLevel[y] - perLevel[x])[0] || '1');
   $('floors').innerHTML = '<span class="lbl">Floor</span>' + MAP.levels.map(l => '<button type="button" class="fl' + (l.id === level ? ' on' : '') + '" data-lv="' + l.id + '" aria-pressed="' + (l.id === level) + '" aria-label="' + esc(l.name) + '">' + esc(ord(+l.id)) + (perLevel[l.id] ? '<small>(' + perLevel[l.id] + ')</small>' : '') + '</button>').join('');
   const L = MAP.levels.find(l => l.id === level);
@@ -145,6 +189,7 @@ function renderMap() {
     box.classList.remove('unavailable', 'clickable'); box.classList.add('available');
     if (label) label.classList.add('on-available');
     if (!on.has(unit)) box.classList.add('dim');
+    if (PICKS.has(unit)) g.classList.add('picked');
     g.classList.add('clickable'); g.setAttribute('tabindex', '0'); g.setAttribute('role', 'button');
     g.setAttribute('aria-label', 'Apartment ' + unit);
     g.insertAdjacentHTML('beforeend', '<title>Apt ' + esc(unit) + ' — ' + esc(bedsLabel(beds(BY[unit]))) + ', available ' + esc(isNow(BY[unit]) ? 'now' : fmtDay(availDate(BY[unit]))) + '</title>');
@@ -169,9 +214,9 @@ function renderCalendar() {
     html += '<section class="month"><div class="m-head"><h2>' + esc(m.toLocaleDateString('en-US', { month: 'long', year: 'numeric' })) + ' <small>' + inMonth + ' available</small></h2><div class="dow" aria-hidden="true"><span>Sun</span><span>Mon</span><span>Tue</span><span>Wed</span><span>Thu</span><span>Fri</span><span>Sat</span></div></div><div class="grid">';
     for (let i = 0; i < m.getDay(); i++) html += '<div class="day blank"></div>';
     for (let d = 1; d <= days; d++) {
-      const date = new Date(y, mo, d), k = iso(date), us = (byDay[k] || []).sort((a, b) => a.unit.localeCompare(b.unit, undefined, { numeric: true }));
+      const date = new Date(y, mo, d), k = iso(date), us = (byDay[k] || []).sort((a, b) => (PICKS.has(b.unit) - PICKS.has(a.unit)) || a.unit.localeCompare(b.unit, undefined, { numeric: true }));
       const cls = ['day', date < today ? 'past' : '', +date === +today ? 'today' : '', target && +date === +target ? 'target' : ''].filter(Boolean).join(' ');
-      const cap = window.matchMedia('(max-width: 700px)').matches ? 2 : 3, open = OPEN_DAYS.has(k) || us.length <= cap + 1;
+      const cap = Math.max(window.matchMedia('(max-width: 700px)').matches ? 2 : 3, us.filter(u => PICKS.has(u.unit)).length), open = OPEN_DAYS.has(k) || us.length <= cap + 1;
       const list = open ? us : us.slice(0, cap);
       html += '<div class="' + cls + '" id="d-' + k + '"><div class="n">' + d + '</div>' + list.map(pill).join('')
         + (open ? (us.length > cap + 1 ? '<button type="button" class="more" data-less="' + k + '">Show less</button>' : '') : '<button type="button" class="more" data-more="' + k + '">+' + (us.length - cap) + ' more</button>') + '</div>';
@@ -183,7 +228,7 @@ function renderCalendar() {
 }
 function pill(u) {
   const r = pricedNow() ? rate(u) : null;
-  return '<button type="button" class="pill" data-unit="' + esc(u.unit) + '"><b>Apt ' + esc(u.unit) + '</b><span>' + esc(bedsLabel(beds(u))) + (r ? ' · ' + money(r.price) : '') + (isNow(u) ? ' · <em class="now">Now</em>' : '') + '</span></button>';
+  return '<button type="button" class="pill' + (PICKS.has(u.unit) ? ' picked' : '') + '" data-unit="' + esc(u.unit) + '"><b>' + (PICKS.has(u.unit) ? '&#9733; ' : '') + 'Apt ' + esc(u.unit) + '</b><span>' + esc(bedsLabel(beds(u))) + (r ? ' · ' + money(r.price) : '') + (isNow(u) ? ' · <em class="now">Now</em>' : '') + '</span></button>';
 }
 function scrollToDay(k) {
   const el = $('d-' + k); if (!el) return;
@@ -223,7 +268,7 @@ function showUnit(unit) {
 }
 
 /* ---------- render all ---------- */
-function render() { renderStatus(); renderBeds(); renderMap(); renderCalendar(); }
+function render() { renderPicks(); renderStatus(); renderBeds(); renderMap(); renderCalendar(); }
 
 /* ---------- events ---------- */
 document.addEventListener('click', e => {
@@ -232,7 +277,7 @@ document.addEventListener('click', e => {
   const mo = e.target.closest('[data-more]'); if (mo) { OPEN_DAYS.add(mo.dataset.more); renderCalendar(); return; }
   const le = e.target.closest('[data-less]'); if (le) { OPEN_DAYS.delete(le.dataset.less); renderCalendar(); return; }
   if (e.target.closest('#centerBtn')) { centerMap(); return; }
-  const p = e.target.closest('.pill[data-unit]'); if (p) { showUnit(p.dataset.unit); return; }
+  const p = e.target.closest('.pill[data-unit], .pick[data-unit]'); if (p) { showUnit(p.dataset.unit); return; }
   const g = e.target.closest('#map [data-unit]'); if (g && g.querySelector('.available')) { showUnit(g.dataset.unit); return; }
   if (e.target.closest('[data-close]') || e.target === $('unit')) { $('unit').close(); return; }
   const om = e.target.closest('[data-onmap]');
@@ -267,7 +312,16 @@ async function loadPricing() {
   await loadPricing();
   const t = new Date(); $('fMoveIn').min = iso(t);
   document.documentElement.style.setProperty('--top-h', topH() + 'px');
-  buildFilters(); render();
+  if (LINK) {
+    if (LINK.beds.length === 1) F.beds = String(LINK.beds[0]);
+    if (LINK.moveIn && LINK.moveIn >= iso(t)) { F.moveIn = LINK.moveIn; $('fMoveIn').value = LINK.moveIn; }
+    if (LINK.max) F.max = String(Math.round(LINK.max));
+    if (LINK.term) F.term = String(LINK.term);
+    if (LINK.baths) F.baths = String(LINK.baths);
+  }
+  buildFilters();
+  [['fTerm', 'term'], ['fMax', 'max'], ['fBaths', 'baths']].forEach(([id, k]) => { if (F[k]) { $(id).value = F[k]; if ($(id).value !== F[k]) F[k] = ''; } });
+  render();
   // Today's pricing can change during the day, and prices stop showing 48
   // hours after they were published: check again every few minutes.
   let wasPriced = pricedNow();

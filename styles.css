@@ -153,3 +153,22 @@ dialog#unit::backdrop { background: rgba(20,15,10,.45); }
   .bed .av-word { display: none; }
   .more { grid-template-columns: 1fr 1fr; }
 }
+
+/* Personal link: greeting, picked apartments */
+.picks[hidden] { display: none; }
+.picks h2 { margin: 0 0 4px; font-size: 26px; letter-spacing: -.02em; }
+.picks-note { margin: 0 0 10px; color: var(--soft); font-size: 14px; }
+.pick-row { display: grid; grid-template-columns: repeat(auto-fill, minmax(210px, 1fr)); gap: 10px; }
+.pick { display: flex; flex-direction: column; gap: 3px; text-align: left; border: 2px solid var(--dark); background: #fff; border-radius: 12px; padding: 10px 12px; cursor: pointer; color: var(--ink); font-size: 13px; }
+.pick b { font-size: 16px; }
+.pick b small { color: var(--soft); font-weight: 600; font-size: 13px; }
+.pick span { color: var(--soft); }
+.pick strong { color: var(--ink); }
+.pick:hover { border-color: var(--accent); }
+.pick.gone { border: 2px dashed var(--line); cursor: default; opacity: .8; }
+.pick.gone em { color: var(--accent-dark); font-weight: 700; font-style: normal; }
+.pill.picked { background: var(--dark); color: #fff; }
+.pill.picked span { color: #e6ded6; }
+.pill.picked:hover, .pill.picked:focus-visible { background: #000; }
+#map .picked .sitemap-unit-box { stroke: var(--dark); stroke-width: 4; }
+#map .picked .sitemap-unit-box.dim { fill: var(--accent); }
