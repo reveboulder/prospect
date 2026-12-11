@@ -45,7 +45,9 @@ const LINK = (function () {
       picks: Array.isArray(o.a) ? o.a.filter(x => /^\d{4}$/.test(x)).slice(0, 12) : [],
       beds: Array.isArray(o.b) ? o.b.filter(x => [0, 1, 2, 3].includes(x)) : [],
       moveIn: /^\d{4}-\d{2}-\d{2}$/.test(o.mi || '') ? o.mi : '',
-      max: num(o.mx), term: num(o.t), baths: num(o.ba)
+      max: num(o.mx), term: num(o.t), baths: num(o.ba),
+      floor: /^\d$/.test(o.fl || '') ? o.fl : '', bldg: typeof o.bl === 'string' ? o.bl.slice(0, 20) : '',
+      plan: typeof o.fp === 'string' ? o.fp.slice(0, 12) : '', sqft: num(o.sq)
     };
   } catch (e) { return null; }
 })();
@@ -112,7 +114,9 @@ function buildFilters() {
   fillSelect('fPlan', uniq(u => u.floorplan, (x, y) => x.localeCompare(y, undefined, { numeric: true })).map(p => [p, p]));
   const views = [...new Set(a.flatMap(u => String(u.view || '').split(/[\/,&]+/).map(s => s.trim()).filter(Boolean)))].sort();
   fillSelect('fView', views.map(v => [v, v]));
-  fillSelect('fSqft', [500, 600, 700, 800, 900, 1000, 1200, 1500, 2000].map(n => [n, n.toLocaleString('en-US') + '+ sq ft']));
+  const sq = [500, 600, 700, 800, 900, 1000, 1200, 1500, 2000];
+  if (F.sqft && !sq.includes(+F.sqft)) sq.push(+F.sqft), sq.sort((a, b) => a - b);
+  fillSelect('fSqft', sq.map(n => [n, n.toLocaleString('en-US') + '+ sq ft']));
   const priced = pricedNow();
   ['fTerm', 'fMax'].forEach(id => { $(id).disabled = !priced; $(id).closest('label').title = priced ? '' : 'Prices are being updated'; });
 }
@@ -318,9 +322,13 @@ async function loadPricing() {
     if (LINK.max) F.max = String(Math.round(LINK.max));
     if (LINK.term) F.term = String(LINK.term);
     if (LINK.baths) F.baths = String(LINK.baths);
+    if (LINK.floor) F.floor = LINK.floor;
+    if (LINK.bldg) F.bldg = LINK.bldg;
+    if (LINK.plan) F.plan = LINK.plan;
+    if (LINK.sqft) F.sqft = String(Math.round(LINK.sqft));
   }
   buildFilters();
-  [['fTerm', 'term'], ['fMax', 'max'], ['fBaths', 'baths']].forEach(([id, k]) => { if (F[k]) { $(id).value = F[k]; if ($(id).value !== F[k]) F[k] = ''; } });
+  [['fTerm', 'term'], ['fMax', 'max'], ['fBaths', 'baths'], ['fFloor', 'floor'], ['fBldg', 'bldg'], ['fPlan', 'plan'], ['fSqft', 'sqft']].forEach(([id, k]) => { if (F[k]) { $(id).value = F[k]; if ($(id).value !== F[k]) F[k] = ''; } });
   render();
   // Today's pricing can change during the day, and prices stop showing 48
   // hours after they were published: check again every few minutes.
