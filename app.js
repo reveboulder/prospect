@@ -190,6 +190,13 @@ function scrollToDay(k) {
   el.scrollIntoView({ behavior: 'smooth', block: 'center' });
 }
 
+// The apartment's own application link, with its move-in date (the
+// available date, or today if it's available now).
+function applyUrl(u) {
+  if (!/[?&]UnitID=/.test(u.apply) || /[?&]MoveInDate=/.test(u.apply)) return u.apply;
+  const d = availDate(u);
+  return u.apply + '&MoveInDate=' + (d.getMonth() + 1) + '/' + d.getDate() + '/' + d.getFullYear();
+}
 /* ---------- apartment details (the quote) ---------- */
 function showUnit(unit) {
   const u = BY[unit]; if (!u || !PRICE || !PRICE.units[unit]) return;
@@ -208,7 +215,7 @@ function showUnit(unit) {
         + (terms.length > 1 ? '<table class="terms" aria-label="Rent by lease term">' + terms.map(t => '<tr class="' + (t === r.term ? 'on' : '') + '"><td>' + t + ' months</td><td>' + money(p.terms[t]) + '</td></tr>').join('') + '</table>' : '')
         + '<p class="valid">Quote valid until ' + esc(fmtWhen(quoteUntil())) + '</p><p class="asof">Based on pricing as of ' + esc(fmtWhen(new Date(PRICE.asOf))) + '.</p></div>'
       : '<p class="disclaim">*' + DISCLAIMER + '*</p>')
-    + '<div class="acts">' + (u.apply ? '<a class="btn primary" href="' + esc(u.apply) + '" target="_blank" rel="noopener">Apply</a>' : '')
+    + '<div class="acts">' + (u.apply ? '<a class="btn primary" href="' + esc(applyUrl(u)) + '" target="_blank" rel="noopener">Apply</a>' : '')
     + '<a class="btn" href="mailto:' + OFFICE.email + '?subject=' + subject + '">Request a tour</a><a class="btn" href="tel:' + OFFICE.tel + '">Call</a>'
     + '<button type="button" class="btn" data-onmap="' + esc(unit) + '">Show on map</button></div></div></div>';
   const dlg = $('unit');
