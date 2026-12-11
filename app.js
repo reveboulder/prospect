@@ -24,6 +24,7 @@ const fmtWhen = d => d.toLocaleString('en-US', { weekday: 'short', month: 'short
 const ord = n => ['', '1st', '2nd', '3rd', '4th'][n] || n + 'th';
 
 let UNITS = [], BY = {}, MAP = null, PRICE = null, level = '', openUnit = '';
+const OPEN_DAYS = new Set();   // busy days opened with "+N more"
 const F = { beds: 'all', moveIn: '', term: '', max: '', baths: '', floor: '', bldg: '', plan: '', view: '', sqft: '' };
 
 /* ---------- data ---------- */
@@ -106,14 +107,36 @@ function renderBeds() {
 }
 
 /* ---------- map ---------- */
+// Compass: north points 92° left of straight up on this site map (same as
+// REVE Office's Custom Map).
+const COMPASS = (function () {
+  const cx = 1088, cy = 212, r = 30, deg = -92, rad = deg * Math.PI / 180, nx = cx + Math.sin(rad) * (r + 13), ny = cy - Math.cos(rad) * (r + 13);
+  return '<g class="compass" aria-label="Compass: north"><circle cx="' + cx + '" cy="' + cy + '" r="' + r + '" fill="#fff" stroke="#2f2d2f" stroke-width="2"/>'
+    + '<g transform="rotate(' + deg + ' ' + cx + ' ' + cy + ')"><polygon points="' + cx + ',' + (cy - r + 5) + ' ' + (cx + 8) + ',' + cy + ' ' + cx + ',' + (cy - 4) + '" fill="#de5426"/><polygon points="' + cx + ',' + (cy - r + 5) + ' ' + (cx - 8) + ',' + cy + ' ' + cx + ',' + (cy - 4) + '" fill="#b23f17"/>'
+    + '<polygon points="' + cx + ',' + (cy + r - 5) + ' ' + (cx + 8) + ',' + cy + ' ' + cx + ',' + (cy + 4) + '" fill="#c9c3b8"/><polygon points="' + cx + ',' + (cy + r - 5) + ' ' + (cx - 8) + ',' + cy + ' ' + cx + ',' + (cy + 4) + '" fill="#a8a196"/></g>'
+    + '<circle cx="' + cx + '" cy="' + cy + '" r="3" fill="#2f2d2f"/><text x="' + nx.toFixed(1) + '" y="' + (ny + 7).toFixed(1) + '" text-anchor="middle" font-size="19" font-weight="800" fill="#2f2d2f" stroke="#fff" stroke-width="4" paint-order="stroke">N</text></g>';
+})();
+// Center: fit the whole floor on screen and scroll it into view.
+const topH = () => (document.querySelector('.top') || { offsetHeight: 0 }).offsetHeight;
+function fitSize() {
+  const svg = $('map').querySelector('svg'); if (!svg) return;
+  const availH = window.innerHeight - topH() - 32, availW = $('map').clientWidth;
+  svg.style.width = Math.max(260, Math.min(availW, availH * 1120 / 760)) + 'px';
+}
+function centerMap() {
+  $('mapStage').classList.add('fit'); fitSize();
+  const r = $('mapStage').getBoundingClientRect(), h = window.innerHeight - topH();
+  window.scrollTo({ top: Math.max(0, window.scrollY + r.top - topH() - Math.max(8, (h - r.height) / 2)), behavior: 'smooth' });
+}
 function renderMap() {
   if (!MAP) return;
   const list = shown(), on = new Set(list.map(u => u.unit)), av = new Set(avail().map(u => u.unit));
   const perLevel = {}; list.forEach(u => { perLevel[u.level] = (perLevel[u.level] || 0) + 1; });
   if (!level) level = String(Object.keys(perLevel).sort((x, y) => perLevel[y] - perLevel[x])[0] || '1');
-  $('floors').innerHTML = '<span class="lbl">Floor</span>' + MAP.levels.map(l => '<button type="button" class="fl' + (l.id === level ? ' on' : '') + '" data-lv="' + l.id + '" aria-pressed="' + (l.id === level) + '">' + esc(l.id) + (perLevel[l.id] ? '<small>(' + perLevel[l.id] + ')</small>' : '') + '</button>').join('');
+  $('floors').innerHTML = '<span class="lbl">Floor</span>' + MAP.levels.map(l => '<button type="button" class="fl' + (l.id === level ? ' on' : '') + '" data-lv="' + l.id + '" aria-pressed="' + (l.id === level) + '" aria-label="' + esc(l.name) + '">' + esc(ord(+l.id)) + (perLevel[l.id] ? '<small>(' + perLevel[l.id] + ')</small>' : '') + '</button>').join('');
   const L = MAP.levels.find(l => l.id === level);
-  $('map').innerHTML = '<svg viewBox="20 150 1120 760" xmlns="http://www.w3.org/2000/svg" role="img" aria-label="' + esc(L.name) + ' site map">' + L.svg + '</svg>';
+  $('map').innerHTML = '<svg viewBox="20 150 1120 760" xmlns="http://www.w3.org/2000/svg" role="img" aria-label="' + esc(L.name) + ' site map">' + L.svg + COMPASS + '</svg>';
+  if ($('mapStage').classList.contains('fit')) fitSize();
   $('map').querySelectorAll('[data-unit]').forEach(g => {
     const unit = g.dataset.unit, box = g.querySelector('.sitemap-unit-box'), label = g.querySelector('.sitemap-unit-label');
     g.classList.remove('clickable');
@@ -143,12 +166,15 @@ function renderCalendar() {
   for (let m = new Date(today.getFullYear(), today.getMonth(), 1); m <= last; m = new Date(m.getFullYear(), m.getMonth() + 1, 1)) {
     const y = m.getFullYear(), mo = m.getMonth(), days = new Date(y, mo + 1, 0).getDate();
     const inMonth = list.filter(u => { const d = availDate(u); return d.getFullYear() === y && d.getMonth() === mo; }).length;
-    html += '<section class="month"><h2>' + esc(m.toLocaleDateString('en-US', { month: 'long', year: 'numeric' })) + ' <small>' + inMonth + ' available</small></h2><div class="grid">';
+    html += '<section class="month"><div class="m-head"><h2>' + esc(m.toLocaleDateString('en-US', { month: 'long', year: 'numeric' })) + ' <small>' + inMonth + ' available</small></h2><div class="dow" aria-hidden="true"><span>Sun</span><span>Mon</span><span>Tue</span><span>Wed</span><span>Thu</span><span>Fri</span><span>Sat</span></div></div><div class="grid">';
     for (let i = 0; i < m.getDay(); i++) html += '<div class="day blank"></div>';
     for (let d = 1; d <= days; d++) {
       const date = new Date(y, mo, d), k = iso(date), us = (byDay[k] || []).sort((a, b) => a.unit.localeCompare(b.unit, undefined, { numeric: true }));
       const cls = ['day', date < today ? 'past' : '', +date === +today ? 'today' : '', target && +date === +target ? 'target' : ''].filter(Boolean).join(' ');
-      html += '<div class="' + cls + '" id="d-' + k + '"><div class="n">' + d + '</div>' + us.map(pill).join('') + '</div>';
+      const cap = window.matchMedia('(max-width: 700px)').matches ? 2 : 3, open = OPEN_DAYS.has(k) || us.length <= cap + 1;
+      const list = open ? us : us.slice(0, cap);
+      html += '<div class="' + cls + '" id="d-' + k + '"><div class="n">' + d + '</div>' + list.map(pill).join('')
+        + (open ? (us.length > cap + 1 ? '<button type="button" class="more" data-less="' + k + '">Show less</button>' : '') : '<button type="button" class="more" data-more="' + k + '">+' + (us.length - cap) + ' more</button>') + '</div>';
     }
     html += '</div></section>';
   }
@@ -196,6 +222,9 @@ function render() { renderStatus(); renderBeds(); renderMap(); renderCalendar();
 document.addEventListener('click', e => {
   const b = e.target.closest('[data-beds]'); if (b) { F.beds = b.dataset.beds; render(); return; }
   const lv = e.target.closest('[data-lv]'); if (lv) { level = lv.dataset.lv; renderMap(); return; }
+  const mo = e.target.closest('[data-more]'); if (mo) { OPEN_DAYS.add(mo.dataset.more); renderCalendar(); return; }
+  const le = e.target.closest('[data-less]'); if (le) { OPEN_DAYS.delete(le.dataset.less); renderCalendar(); return; }
+  if (e.target.closest('#centerBtn')) { centerMap(); return; }
   const p = e.target.closest('.pill[data-unit]'); if (p) { showUnit(p.dataset.unit); return; }
   const g = e.target.closest('#map [data-unit]'); if (g && g.querySelector('.available')) { showUnit(g.dataset.unit); return; }
   if (e.target.closest('[data-close]') || e.target === $('unit')) { $('unit').close(); return; }
@@ -208,6 +237,7 @@ document.addEventListener('click', e => {
     if (g) { g.classList.add('flash'); setTimeout(() => g.classList.remove('flash'), 2500); }
   }
 });
+window.addEventListener('resize', () => { if ($('mapStage').classList.contains('fit')) fitSize(); document.documentElement.style.setProperty('--top-h', topH() + 'px'); });
 $('map').addEventListener('keydown', e => { const g = e.target.closest('[data-unit]'); if (g && (e.key === 'Enter' || e.key === ' ') && g.querySelector('.available')) { e.preventDefault(); showUnit(g.dataset.unit); } });
 $('unit').addEventListener('close', () => { openUnit = ''; });
 const bind = (id, key) => $(id).addEventListener('change', () => { F[key] = $(id).value; render(); });
@@ -229,6 +259,7 @@ async function loadPricing() {
   UNITS = units || []; BY = Object.fromEntries(UNITS.map(u => [u.unit, u])); MAP = map;
   await loadPricing();
   const t = new Date(); $('fMoveIn').min = iso(t);
+  document.documentElement.style.setProperty('--top-h', topH() + 'px');
   buildFilters(); render();
   // Today's pricing can change during the day, and prices stop showing 48
   // hours after they were published: check again every few minutes.

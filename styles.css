@@ -23,6 +23,13 @@ main { max-width: 1120px; margin: 0 auto; padding: 14px 16px 30px; }
 .brand small { display: block; font-size: 12.5px; color: #d9d2cb; }
 .call { display: inline-flex; align-items: center; gap: 8px; color: #fff; text-decoration: none; font-weight: 700; border: 1.5px solid rgba(255,255,255,.35); border-radius: 999px; padding: 7px 14px; font-size: 14px; }
 .call svg { width: 17px; height: 17px; fill: none; stroke: currentColor; stroke-width: 1.8; stroke-linejoin: round; }
+.contact { display: flex; gap: 8px; flex-wrap: wrap; justify-content: flex-end; }
+.map-stage { position: relative; }
+.map-stage.fit .map { display: flex; justify-content: center; }
+.center-btn { position: absolute; right: 10px; bottom: 10px; width: 42px; height: 42px; border-radius: 999px; border: 1.5px solid var(--line); background: #fff; box-shadow: 0 2px 8px rgba(0,0,0,.12); cursor: pointer; display: grid; place-items: center; }
+.center-btn svg { width: 22px; height: 22px; fill: none; stroke: var(--ink); stroke-width: 1.8; }
+.center-btn:hover { border-color: var(--accent); }
+.center-btn:hover svg { stroke: var(--accent-dark); }
 
 /* Pricing status */
 .status { border-radius: 12px; padding: 10px 14px; margin-bottom: 14px; font-size: 14px; background: #fff; border: 1px solid var(--line); }
@@ -68,14 +75,16 @@ main { max-width: 1120px; margin: 0 auto; padding: 14px 16px 30px; }
 .link { border: 0; background: none; color: var(--accent-dark); font-weight: 700; text-decoration: underline; cursor: pointer; padding: 4px 0; }
 
 /* Calendar: one continuous scroll, month after month */
-.cal-wrap { background: var(--card); border: 1px solid var(--line); border-radius: var(--radius); overflow: hidden; }
-.cal-dow { position: sticky; top: 58px; z-index: 20; display: grid; grid-template-columns: repeat(7, minmax(0, 1fr)); background: var(--dark); color: #fff; font-size: 12px; font-weight: 700; text-align: center; }
-.cal-dow span { padding: 7px 0; }
-.month h2 { margin: 0; padding: 12px 14px 8px; font-size: 18px; letter-spacing: -.01em; display: flex; align-items: baseline; gap: 10px; flex-wrap: wrap; border-top: 1px solid var(--line); }
+.cal-wrap { background: var(--card); border: 1px solid var(--line); border-radius: var(--radius); overflow: clip; }
+.month:first-child .m-head { border-radius: var(--radius) var(--radius) 0 0; }
+.m-head { position: sticky; top: var(--top-h, 58px); z-index: 20; background: var(--card); box-shadow: 0 1px 0 var(--line); }
+.dow { display: grid; grid-template-columns: repeat(7, minmax(0, 1fr)); gap: 4px; padding: 0 8px 6px; font-size: 11.5px; font-weight: 800; color: var(--soft); text-align: center; text-transform: uppercase; letter-spacing: .05em; }
+.month h2 { margin: 0; padding: 12px 14px 6px; font-size: 18px; letter-spacing: -.01em; display: flex; align-items: baseline; gap: 10px; flex-wrap: wrap; border-top: 1px solid var(--line); }
 .month:first-child h2 { border-top: 0; }
 .month h2 small { font-size: 13px; color: var(--soft); font-weight: 500; }
-.grid { display: grid; grid-template-columns: repeat(7, minmax(0, 1fr)); gap: 4px; padding: 0 8px 10px; }
-.day { min-height: 74px; border: 1px solid var(--line); border-radius: 8px; padding: 4px; display: flex; flex-direction: column; gap: 3px; background: #fff; scroll-margin-top: 110px; }
+.grid { display: grid; grid-template-columns: repeat(7, minmax(0, 1fr)); gap: 4px; padding: 8px 8px 10px; }
+.day .more { border: 0; background: none; color: var(--accent-dark); font-weight: 800; font-size: 12px; text-align: left; padding: 2px 4px; cursor: pointer; text-decoration: underline; }
+.day { min-width: 0; min-height: 74px; border: 1px solid var(--line); border-radius: 8px; padding: 4px; display: flex; flex-direction: column; gap: 3px; background: #fff; scroll-margin-top: 110px; }
 .day.blank { border: 0; background: transparent; }
 .day.past { background: #f7f3ee; color: #b7aea4; }
 .day .n { font-size: 12px; font-weight: 700; color: var(--soft); }
@@ -126,6 +135,8 @@ dialog#unit::backdrop { background: rgba(20,15,10,.45); }
 
 @media (max-width: 700px) {
   .call span { display: none; }
+  .dow { gap: 2px; padding: 0 4px 5px; font-size: 10px; letter-spacing: 0; }
+  .day .more { font-size: 10.5px; padding: 1px 2px; }
   .call { padding: 8px; }
   .u-grid { grid-template-columns: 1fr; }
   .grid { gap: 2px; padding: 0 4px 8px; }
@@ -141,5 +152,4 @@ dialog#unit::backdrop { background: rgba(20,15,10,.45); }
   .bed small { font-size: 10.5px; }
   .bed .av-word { display: none; }
   .more { grid-template-columns: 1fr 1fr; }
-  .cal-dow { font-size: 11px; }
 }
