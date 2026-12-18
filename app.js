@@ -265,6 +265,7 @@ function showUnit(unit) {
         + '<p class="valid">Quote valid until ' + esc(fmtWhen(quoteUntil())) + '</p><p class="asof">Based on pricing as of ' + esc(fmtWhen(new Date(PRICE.asOf))) + '.</p></div>'
       : '<p class="disclaim">*' + DISCLAIMER + '*</p>')
     + '<div class="acts">' + (u.apply ? '<a class="btn primary" href="' + esc(applyUrl(u)) + '" target="_blank" rel="noopener">Apply</a>' : '')
+    + (/^https:\/\//i.test(u.video || '') ? '<a class="btn" href="' + esc(u.video) + '" target="_blank" rel="noopener">Video Tour</a>' : '')
     + '<a class="btn" href="mailto:' + OFFICE.email + '?subject=' + subject + '">Request a tour</a><a class="btn" href="tel:' + OFFICE.tel + '">Call</a>'
     + '<button type="button" class="btn" data-onmap="' + esc(unit) + '">Show on map</button></div></div></div>';
   const dlg = $('unit');
@@ -311,7 +312,7 @@ async function loadPricing() {
   if (p && p.v === 1 && p.units && p.asOf) PRICE = p; else if (!PRICE) PRICE = null;
 }
 (async function start() {
-  const [units, map] = await Promise.all([getJson('data/units.json'), getJson('data/map.json')]);
+  const [units, map] = await Promise.all([getJson('data/units.json?v=2'), getJson('data/map.json')]);
   UNITS = units || []; BY = Object.fromEntries(UNITS.map(u => [u.unit, u])); MAP = map;
   await loadPricing();
   const t = new Date(); $('fMoveIn').min = iso(t);

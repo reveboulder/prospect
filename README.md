@@ -12,8 +12,10 @@ facts, rent by lease term, the current special and a quote.
 
 - `index.html`, `styles.css`, `app.js`, `map.css`: the page.
 - `data/units.json`: each apartment's public details (floor plan, beds/baths,
-  square feet, building, floor, view, address, apply link). Copied from REVE
-  Office (no internal fields such as commission, mailbox or Yardi codes).
+  square feet, building, floor, view, address, apply link, video tour link).
+  Copied from REVE Office (no internal fields such as commission, mailbox or
+  Yardi codes). The video link shows only as a **Video Tour** button in an
+  apartment's details.
 - `data/map.json`: the site map, one drawing per floor, from REVE Office.
 - `floorplans/`: the floor plan images the apartments use.
 - `pricing.json`: today's availability and prices. **Written only by REVE
