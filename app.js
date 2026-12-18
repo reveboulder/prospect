@@ -241,6 +241,14 @@ function scrollToDay(k) {
 
 // The apartment's own application link, with its move-in date (the
 // available date, or today if it's available now).
+// The unit a video tour shows, read from its file name ("A5-4241.mov" ->
+// 4241, "A5-3-204-1.mp4" -> 3204); '' when the name carries no unit number.
+function videoUnit(link) {
+  let f = String(link || '').split(/[?#]/)[0].split('/').pop();
+  try { f = decodeURIComponent(f); } catch (e) {}
+  const found = [...f.matchAll(/(?<!\d)(\d)-(\d{3})(?!\d)|(?<!\d)(\d{4})(?!\d)/g)].map(m => m[3] || m[1] + m[2]).filter(n => BY[n]);
+  return found.length ? found[found.length - 1] : '';
+}
 function applyUrl(u) {
   if (!/[?&]UnitID=/.test(u.apply) || /[?&]MoveInDate=/.test(u.apply)) return u.apply;
   const d = availDate(u);
@@ -265,7 +273,7 @@ function showUnit(unit) {
         + '<p class="valid">Quote valid until ' + esc(fmtWhen(quoteUntil())) + '</p><p class="asof">Based on pricing as of ' + esc(fmtWhen(new Date(PRICE.asOf))) + '.</p></div>'
       : '<p class="disclaim">*' + DISCLAIMER + '*</p>')
     + '<div class="acts">' + (u.apply ? '<a class="btn primary" href="' + esc(applyUrl(u)) + '" target="_blank" rel="noopener">Apply</a>' : '')
-    + (/^https:\/\//i.test(u.video || '') ? '<a class="btn" href="' + esc(u.video) + '" target="_blank" rel="noopener">Video Tour</a>' : '')
+    + (/^https:\/\//i.test(u.video || '') ? (vu => '<a class="btn btn-video" href="' + esc(u.video) + '" target="_blank" rel="noopener"' + (vu ? ' title="Video of apartment ' + esc(vu) + (vu === u.unit ? '' : ', the same floor plan') + '"' : '') + '><span>Video Tour' + (vu ? '<small>*' + esc(vu) + '</small>' : '') + '</span></a>')(videoUnit(u.video)) : '')
     + '<a class="btn" href="mailto:' + OFFICE.email + '?subject=' + subject + '">Request a tour</a><a class="btn" href="tel:' + OFFICE.tel + '">Call</a>'
     + '<button type="button" class="btn" data-onmap="' + esc(unit) + '">Show on map</button></div></div></div>';
   const dlg = $('unit');
