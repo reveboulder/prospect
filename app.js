@@ -273,7 +273,7 @@ function showUnit(unit) {
         + '<p class="valid">Quote valid until ' + esc(fmtWhen(quoteUntil())) + '</p><p class="asof">Based on pricing as of ' + esc(fmtWhen(new Date(PRICE.asOf))) + '.</p></div>'
       : '<p class="disclaim">*' + DISCLAIMER + '*</p>')
     + '<div class="acts">' + (u.apply ? '<a class="btn primary" href="' + esc(applyUrl(u)) + '" target="_blank" rel="noopener">Apply</a>' : '')
-    + (/^https:\/\//i.test(u.video || '') ? (vu => '<a class="btn btn-video" href="' + esc(u.video) + '" target="_blank" rel="noopener"' + (vu ? ' title="Video of apartment ' + esc(vu) + (vu === u.unit ? '' : ', the same floor plan') + '"' : '') + '><span>Video Tour' + (vu ? '<small>*' + esc(vu) + '</small>' : '') + '</span></a>')(videoUnit(u.video)) : '')
+    + (/^https:\/\//i.test(u.video || '') ? (vu => '<a class="btn btn-video" href="' + esc(u.video) + '" target="_blank" rel="noopener"' + (vu ? ' title="Video of apartment ' + esc(vu) + (vu === u.unit ? '' : ', the same floor plan') + '"' : '') + '><span>Video Tour' + (vu ? '<small>' + (vu === u.unit ? '' : '*') + esc(vu) + '</small>' : '') + '</span></a>')(videoUnit(u.video)) : '')
     + '<a class="btn" href="mailto:' + OFFICE.email + '?subject=' + subject + '">Request a tour</a><a class="btn" href="tel:' + OFFICE.tel + '">Call</a>'
     + '<button type="button" class="btn" data-onmap="' + esc(unit) + '">Show on map</button></div></div></div>';
   const dlg = $('unit');
